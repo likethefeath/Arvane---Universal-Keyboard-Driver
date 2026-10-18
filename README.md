@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="assets/banner.png" alt="Arvane Banner" width="100%" />
+  <img src="https://raw.githubusercontent.com/feath41/Arvane---Universal-Keyboard-Driver/main/assets/banner.png" alt="Arvane Banner" width="100%" />
 </p>
 
 <p align="center">
-  <img src="assets/logo.png" alt="Arvane Logo" width="128" height="128" />
+  <img src="https://raw.githubusercontent.com/feath41/Arvane---Universal-Keyboard-Driver/main/assets/logo.png" alt="Arvane Logo" width="128" height="128" />
 </p>
 
 <h1 align="center">Arvane — Universal Keyboard Driver</h1>

@@ -1,0 +1,12 @@
+# Build output
+/target/
+*.exe
+*.pdb
+
+# Playwright & test artifacts
+.playwright-mcp/
+
+# Local OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

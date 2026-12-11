@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arvane — Universal Keyboard Software Driver</title>
+  <link rel="icon" type="image/png" href="icon_32x32.png" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Disclaimer Modal -->
+  <div id="disclaimer-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-header-text">
+          <h2>Information & Safety Compliance</h2>
+          <p class="modal-subtitle">Notice regarding software-level SOCD usage</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <ul class="modal-info-list">
+          <li><strong>Software-Level Engine:</strong> Input interception and injection are processed via Windows Hook (Backend A) or Kernel Driver (Backend B).</li>
+          <li><strong>Anti-Cheat & Game Rules:</strong> Some competitive games disallow software-based SOCD / Snap Tap. Use responsibly in accordance with tournament policies and game rules.</li>
+          <li><strong>User Responsibility:</strong> No claim is made regarding immunity from bans. Use is entirely at your own risk.</li>
+          <li><strong>100% Offline Privacy:</strong> Zero telemetry, no internet connection required, and keystrokes are never saved to disk.</li>
+          <li><strong>Emergency Hotkeys:</strong> Press <code>Ctrl + Shift + F12</code> to immediately kill the engine, or <code>Ctrl + Shift + F11</code> to toggle on/off.</li>
+        </ul>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-accept-disclaimer" class="btn btn-primary">I Understand & Agree</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- App Main Wrapper -->
+  <div class="app-layout">
+    <!-- Clean Top Navigation Bar (Logo-free, minimalist) -->
+    <header class="app-header">
+      <div class="header-left">
+        <span class="brand-title">Arvane</span>
+      </div>
+
+      <nav class="header-nav-tabs">
+        <button class="nav-tab-btn active" data-tab="socd">SOCD</button>
+        <button class="nav-tab-btn" data-tab="remap">Remap</button>
+        <button class="nav-tab-btn" data-tab="profiles">Profiles</button>
+        <button class="nav-tab-btn" data-tab="macros">Macros</button>
+        <button class="nav-tab-btn" data-tab="test">Test</button>
+      </nav>
+
+      <div class="header-right">
+        <!-- Target Device Dropdown & Auto Detect -->
+        <div class="device-pill-group" title="Pilih keyboard target fitur SOCD & Remap (keyboard lain tetap normal/bawaan)">
+          <svg class="device-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect>
+            <line x1="6" y1="8" x2="6" y2="8"></line>
+            <line x1="10" y1="8" x2="10" y2="8"></line>
+            <line x1="14" y1="8" x2="14" y2="8"></line>
+            <line x1="18" y1="8" x2="18" y2="8"></line>
+            <line x1="6" y1="12" x2="6" y2="12"></line>
+            <line x1="18" y1="12" x2="18" y2="12"></line>
+            <line x1="10" y1="16" x2="14" y2="16"></line>
+          </svg>
+          <select id="device-select" class="device-select" aria-label="Select Target Keyboard">
+            <option value="all">All Keyboards (Global)</option>
+            <option value="builtin">Built-in Laptop Keyboard</option>
+            <option value="external">External Keyboards Only</option>
+          </select>
+          <button id="btn-detect-device" class="btn-detect-pill" title="Auto Detect keyboard dengan menekan sembarang tombol">Detect</button>
+        </div>
+
+        <!-- EndCoder Status Pill -->
+        <button id="header-driver-btn" class="header-driver-pill" title="EndCoder Status">
+          <span class="pill-dot" id="header-driver-dot"></span>
+          <span id="header-driver-label">EndCoder A (UserMode)</span>
+        </button>
+
+        <!-- Disclaimer / Safety Info Button -->
+        <button id="btn-sidebar-disclaimer" class="icon-btn-header" title="Information & Safety Disclaimer">
+          <span>i</span>
+        </button>
+
+        <!-- Hidden compat button for script listeners -->
+        <button id="btn-sidebar-driver" class="hidden" aria-hidden="true"></button>
+
+        <!-- Master Engine Toggle -->
+        <button id="btn-socd-toggle" class="btn-socd-pill active" title="Toggle Engine (Ctrl+Shift+F11)">
+          <span class="socd-status-dot"></span>
+          <span id="socd-toggle-text">SOCD ON</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <div class="workspace-container">
+
+      <!-- ==================== TAB 1: SOCD VIEW ==================== -->
+      <section id="view-socd" class="tab-view active">
+        <!-- Left Subpanel: Pairs List -->
+        <aside class="subpanel-list">
+          <div class="subpanel-header-wrap">
+            <span class="subpanel-eyebrow">SOCD Pairs</span>
+            <div class="subpanel-profile-bar">
+              <span class="subpanel-prof-label">Profile</span>
+              <select id="socd-profile-select" class="subpanel-prof-select" title="Select profile"></select>
+              <button id="btn-socd-quick-act" class="btn-subpanel-quick-act" title="Set as active profile in engine">Activate</button>
+            </div>
+          </div>
+
+          <div id="pairs-list-container" class="pairs-item-list">
+            <!-- Dynamically populated pairs -->
+          </div>
+
+          <div class="subpanel-footer">
+            <button id="btn-add-pair" class="btn-subpanel-action">
+              <span>+</span>
+              <span>Add Pair</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Right Canvas: Visual Keyboard + Bottom Settings -->
+        <main class="canvas-main">
+          <!-- Visual Keyboard Chassis -->
+          <div class="keyboard-viewport">
+            <div id="visual-keyboard-frame" class="visual-keyboard-chassis">
+              <!-- Keyboard rows rendered dynamically by app.js -->
+            </div>
+          </div>
+
+          <!-- Bottom Config Shelf (Unified, Clean) -->
+          <div class="bottom-config-bar">
+            <!-- Selected Pair Slot Box -->
+            <div class="config-shelf-card selected-pair-box">
+              <div class="shelf-card-header">
+                <span class="shelf-label">Selected Pair</span>
+                <button id="btn-delete-pair" class="btn-subtle-danger" title="Delete selected pair">Delete</button>
+              </div>
+
+              <div class="slots-row">
+                <div class="slot-group">
+                  <span class="slot-caption">Key 1</span>
+                  <button id="slot-btn-0" class="key-slot-btn active">A</button>
+                </div>
+                <span class="slot-connector">/</span>
+                <div class="slot-group">
+                  <span class="slot-caption">Key 2</span>
+                  <button id="slot-btn-1" class="key-slot-btn">D</button>
+                </div>
+              </div>
+
+              <div id="socd-hint-text" class="slot-hint-text">
+                Click a slot, then click a key on the visual keyboard.
+              </div>
+            </div>
+
+            <!-- Mode Selection Grid -->
+            <div class="config-shelf-card mode-selection-box">
+              <div class="shelf-card-header">
+                <span class="shelf-label">Resolution Mode</span>
+              </div>
+
+              <div class="modes-grid">
+                <button class="mode-card active" data-mode="LastInputPriority">
+                  <span class="mode-radio-dot"></span>
+                  <div class="mode-card-text">
+                    <span class="mode-name">Last Input (Snap Tap)</span>
+                    <span class="mode-desc">Last pressed key takes priority</span>
+                  </div>
+                </button>
+
+                <button class="mode-card" data-mode="FirstInputPriority">
+                  <span class="mode-radio-dot"></span>
+                  <div class="mode-card-text">
+                    <span class="mode-name">First Input</span>
+                    <span class="mode-desc">First pressed key wins until released</span>
+                  </div>
+                </button>
+
+                <button class="mode-card" data-mode="Neutral">
+                  <span class="mode-radio-dot"></span>
+                  <div class="mode-card-text">
+                    <span class="mode-name">Neutral</span>
+                    <span class="mode-desc">Both pressed together = cancelled input</span>
+                  </div>
+                </button>
+
+                <button class="mode-card" data-mode="AbsolutePriority">
+                  <span class="mode-radio-dot"></span>
+                  <div class="mode-card-text">
+                    <span class="mode-name">Absolute Priority</span>
+                    <span class="mode-desc">First key always wins unconditionally</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Save Action & Status Corner -->
+            <div class="config-shelf-card save-action-corner">
+              <div class="autosave-pill" title="Automatically saved">
+                <span class="autosave-dot"></span>
+                <span class="save-status-indicator">Auto-saved</span>
+              </div>
+              <button id="btn-save-socd-manual" class="btn-manual-save" title="Save to disk">
+                <span>Save</span>
+              </button>
+            </div>
+          </div>
+        </main>
+      </section>
+
+      <!-- ==================== TAB 2: REMAP VIEW ==================== -->
+      <section id="view-remap" class="tab-view">
+        <aside class="subpanel-list">
+          <div class="subpanel-header-wrap">
+            <span class="subpanel-eyebrow">Remap Keys</span>
+            <div class="subpanel-profile-bar">
+              <span class="subpanel-prof-label">Profile</span>
+              <select id="remap-profile-select" class="subpanel-prof-select" title="Select profile"></select>
+              <button id="btn-remap-quick-act" class="btn-subpanel-quick-act">Activate</button>
+            </div>
+          </div>
+
+          <div id="remap-list-container" class="pairs-item-list">
+            <!-- Dynamically populated remaps -->
+          </div>
+
+          <div class="subpanel-footer">
+            <button id="btn-add-remap" class="btn-subpanel-action">
+              <span>+</span>
+              <span>Add Remap</span>
+            </button>
+          </div>
+        </aside>
+
+        <main class="canvas-main">
+          <!-- Layer Switcher Bar -->
+          <div class="remap-layer-header-bar">
+            <div class="layer-pill-group">
+              <button id="btn-layer-base" class="layer-pill-btn active">Base Layer</button>
+              <button id="btn-layer-fn" class="layer-pill-btn">Fn Layer</button>
+            </div>
+
+            <div class="fn-key-picker-box">
+              <span class="fn-label">Custom Fn Key:</span>
+              <select id="select-fn-key" class="macro-trigger-select">
+                <option value="Caps">CapsLock</option>
+                <option value="Fn">Fn</option>
+                <option value="RAlt">RAlt</option>
+                <option value="Menu">Menu</option>
+                <option value="RCtrl">RCtrl</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="keyboard-viewport">
+            <div id="remap-keyboard-frame" class="visual-keyboard-chassis">
+              <!-- Re-used visual keyboard for remap -->
+            </div>
+          </div>
+
+          <div class="bottom-config-bar">
+            <div class="config-shelf-card selected-pair-box">
+              <div class="shelf-card-header">
+                <span class="shelf-label">Selected Remap</span>
+                <button id="btn-delete-remap" class="btn-subtle-danger" title="Delete selected remap">Delete</button>
+              </div>
+
+              <div class="slots-row">
+                <div class="slot-group">
+                  <span class="slot-caption">From (Physical)</span>
+                  <button id="slot-remap-from" class="key-slot-btn active">Caps</button>
+                </div>
+                <span class="slot-connector">→</span>
+                <div class="slot-group">
+                  <span class="slot-caption">To (Output)</span>
+                  <button id="slot-remap-to" class="key-slot-btn">Esc</button>
+                </div>
+              </div>
+
+              <div id="remap-hint-text" class="slot-hint-text">
+                Click a slot, then click a key on the visual keyboard.
+              </div>
+            </div>
+
+            <div class="config-shelf-card mode-selection-box">
+              <div class="shelf-card-header">
+                <span class="shelf-label">Remap Action</span>
+              </div>
+              <div class="modes-grid remap-modes-grid">
+                <button class="mode-card active" data-remap-type="Key">
+                  <span class="mode-radio-dot"></span>
+                  <div class="mode-card-text">
+                    <span class="mode-name">1:1 Key Remap</span>
+                    <span class="mode-desc">Remap physical key to another key</span>
+                  </div>
+                </button>
+                <button class="mode-card" data-remap-type="Disabled">
+                  <span class="mode-radio-dot"></span>
+                  <div class="mode-card-text">
+                    <span class="mode-name">Suppress (Disable)</span>
+                    <span class="mode-desc">Completely disable physical key input</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <div class="config-shelf-card save-action-corner">
+              <div class="autosave-pill">
+                <span class="autosave-dot"></span>
+                <span class="save-status-indicator">Auto-saved</span>
+              </div>
+              <button id="btn-save-remap-manual" class="btn-manual-save">
+                <span>Save</span>
+              </button>
+            </div>
+          </div>
+        </main>
+      </section>
+
+      <!-- ==================== TAB 3: PROFILES VIEW ==================== -->
+      <section id="view-profiles" class="tab-view">
+        <aside class="subpanel-list">
+          <div class="subpanel-header-wrap">
+            <span class="subpanel-eyebrow">Game Profiles</span>
+          </div>
+
+          <div id="profiles-sidebar-list" class="pairs-item-list">
+            <!-- Dynamically populated profiles -->
+          </div>
+
+          <div class="subpanel-footer">
+            <button id="btn-add-profile" class="btn-subpanel-action">
+              <span>+</span>
+              <span>Add Profile</span>
+            </button>
+          </div>
+        </aside>
+
+        <main class="canvas-main profile-details-main">
+          <div class="profile-scroll-content">
+            <!-- Auto detect switch banner -->
+            <div class="clean-banner-card">
+              <div class="auto-detect-info">
+                <div class="banner-title-row">
+                  <span class="banner-title">Auto-Detect Game Switching</span>
+                </div>
+                <p class="banner-desc">Automatically switch profiles and SOCD configurations when a game window is active.</p>
+              </div>
+              <button id="btn-toggle-auto-detect" class="toggle-switch-ios active">
+                <span class="toggle-knob"></span>
+              </button>
+            </div>
+
+            <!-- Profile Detail Card -->
+            <div class="clean-section-card">
+              <div class="profile-card-header">
+                <div class="profile-header-text">
+                  <h2 id="prof-display-name" class="profile-big-title">Counter-Strike 2</h2>
+                  <span id="prof-summary-text" class="profile-meta-subtitle">3 pair SOCD · 2 remap</span>
+                </div>
+                <div class="profile-header-actions">
+                  <button id="btn-activate-profile" class="btn-activate-prof">Active Profile</button>
+                  <button id="btn-save-prof-manual" class="btn-manual-save">Save</button>
+                  <button id="btn-delete-current-prof" class="btn-subtle-danger">Delete</button>
+                </div>
+              </div>
+
+              <!-- Executable Assignment -->
+              <div class="profile-section-body">
+                <div class="form-group-title">
+                  <h3>Target Game Executable (.exe)</h3>
+                  <p>Select game .exe via File Explorer or type an executable name to auto-switch.</p>
+                </div>
+
+                <div class="exe-action-buttons">
+                  <button id="btn-browse-exe" class="btn-action-primary">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    <span>Browse .exe</span>
+                  </button>
+                  <button id="btn-detect-proc" class="btn-action-secondary">
+                    <span>Detect Active Game</span>
+                  </button>
+                </div>
+
+                <div class="assigned-exes-wrap">
+                  <span class="assigned-exes-label">Registered Executables:</span>
+                  <div id="prof-exe-chips" class="exe-chips-list">
+                    <!-- Populated dynamically -->
+                  </div>
+                </div>
+
+                <div id="prof-file-path-row" class="file-path-row hidden" style="display: none;">
+                  <span class="path-title">Location:</span>
+                  <span id="prof-full-path-text" class="path-string"></span>
+                  <button id="btn-clear-exe-path" class="exe-chip-btn-remove" title="Remove file location">✕</button>
+                </div>
+
+                <div class="exe-manual-input-row">
+                  <input type="text" id="prof-input-proc" class="exe-text-input" placeholder="Type executable name manually (e.g. cs2.exe)" />
+                  <button id="btn-add-exe-manual" class="btn-add-exe">+ Add</button>
+                </div>
+
+                <div id="prof-status-feedback" class="prof-feedback-banner">
+                  <span id="prof-feedback-text">Auto-switching active: switches within &lt;50µs when game window focuses.</span>
+                </div>
+
+                <div class="profile-detail-row">
+                  <span class="detail-name">Auto-Switch for This Profile</span>
+                  <button id="btn-prof-auto-toggle" class="btn-pill-active">Active</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </section>
+
+      <!-- ==================== TAB 4: MACROS VIEW ==================== -->
+      <section id="view-macros" class="tab-view">
+        <aside class="subpanel-list">
+          <div class="subpanel-header-wrap">
+            <span class="subpanel-eyebrow">Macro Engine</span>
+          </div>
+
+          <div id="macro-sidebar-list" class="pairs-item-list">
+            <!-- Dynamically populated macros -->
+          </div>
+
+          <div class="subpanel-footer">
+            <button id="btn-add-macro" class="btn-subpanel-action">
+              <span>+</span>
+              <span>Add Macro</span>
+            </button>
+          </div>
+        </aside>
+
+        <main class="canvas-main macro-details-main">
+          <div class="macro-editor-content">
+            <!-- Macro Header Bar -->
+            <div class="macro-header-row">
+              <input type="text" id="macro-title-input" class="macro-name-input" value="Fast Reload" />
+
+              <div class="macro-trigger-badge-box">
+                <div class="macro-trigger-custom-wrap">
+                  <span class="trigger-label">Trigger</span>
+                  <button id="btn-detect-macro-trigger" class="btn-trigger-detect" title="Click then press a key to record trigger">
+                    <span id="macro-trigger-display-text" class="trigger-key-badge">F5</span>
+                    <span id="macro-trigger-status-hint" class="trigger-detect-hint">Record</span>
+                  </button>
+                  <input type="text" id="macro-trigger-custom-input" class="macro-trigger-compact-input" placeholder="Type (e.g. Mouse 4)" list="macro-keys-datalist" />
+                </div>
+
+                <div class="macro-repeat-wrap">
+                  <span class="trigger-label">Repeat</span>
+                  <select id="macro-repeat-picker" class="macro-trigger-select">
+                    <option value="1" selected>1x</option>
+                    <option value="2">2x</option>
+                    <option value="3">3x</option>
+                    <option value="5">5x</option>
+                    <option value="10">10x</option>
+                  </select>
+                </div>
+
+                <button id="btn-delete-current-macro" class="btn-subtle-danger" title="Delete macro">Delete</button>
+              </div>
+            </div>
+
+            <!-- Steps Card -->
+            <div class="macro-steps-card">
+              <div class="steps-card-header">
+                <span>Sequence Steps</span>
+                <span id="macro-steps-count" class="badge-count">3 steps</span>
+              </div>
+              <div id="macro-steps-container" class="macro-steps-box">
+                <!-- Rendered dynamically -->
+              </div>
+            </div>
+
+            <!-- Add Step Controls -->
+            <div class="macro-step-builder-bar">
+              <!-- Key Input Group -->
+              <div class="builder-group">
+                <span class="builder-label">Key</span>
+                <div class="key-input-wrap">
+                  <input type="text" id="macro-step-key-input" class="macro-text-input" placeholder="e.g. R, Space" list="macro-keys-datalist" value="R" />
+                  <button id="btn-detect-step-key" class="btn-detect-tiny" title="Press to record">Record</button>
+                </div>
+                <button id="btn-macro-add-keydown" class="btn-macro-ctrl btn-action-down" title="Click">+ Click</button>
+                <button id="btn-macro-add-keyup" class="btn-macro-ctrl btn-action-up" title="Release">+ Release</button>
+              </div>
+
+              <!-- Cooldown / Delay Group -->
+              <div class="builder-group">
+                <span class="builder-label">Cooldown</span>
+                <div class="cooldown-input-wrap">
+                  <input type="number" id="macro-step-delay-input" class="macro-delay-input" value="50" min="1" max="10000" step="5" />
+                  <span class="cooldown-unit">ms</span>
+                </div>
+                <button id="btn-macro-add-delay" class="btn-macro-ctrl btn-add-delay-custom" title="Add delay in ms">+ Delay</button>
+                <div class="delay-quick-chips">
+                  <button class="btn-macro-chip btn-add-delay" data-delay="25">25ms</button>
+                  <button class="btn-macro-chip btn-add-delay" data-delay="50">50ms</button>
+                  <button class="btn-macro-chip btn-add-delay" data-delay="100">100ms</button>
+                </div>
+                <button id="btn-macro-del-last" class="btn-macro-ctrl btn-danger-subtle" title="Delete bottom-most step">Delete Last</button>
+              </div>
+
+              <div class="builder-actions-right">
+                <button id="btn-save-macro-manual" class="btn-manual-save">Save</button>
+                <button id="btn-macro-run-test" class="btn-macro-ctrl btn-macro-run">Test Run</button>
+                <button id="btn-macro-abort" class="btn-macro-ctrl btn-macro-abort">Abort</button>
+              </div>
+            </div>
+
+            <!-- Datalist Autocomplete -->
+            <datalist id="macro-keys-datalist">
+              <option value="Mouse 4">Mouse 4 (Thumb Back / XButton1)</option>
+              <option value="Mouse 5">Mouse 5 (Thumb Forward / XButton2)</option>
+              <option value="Middle Click">Middle Click (M3)</option>
+              <option value="Right Click">Right Click (M2)</option>
+              <option value="Left Click">Left Click (M1)</option>
+              <option value="Space">Spacebar</option>
+              <option value="Shift">Left Shift</option>
+              <option value="Ctrl">Left Ctrl</option>
+              <option value="Alt">Left Alt</option>
+              <option value="Tab">Tab</option>
+              <option value="Caps">Caps Lock</option>
+              <option value="Enter">Enter</option>
+              <option value="Escape">Escape</option>
+              <option value="Backspace">Backspace</option>
+              <option value="Q">Q</option><option value="W">W</option><option value="E">E</option><option value="R">R</option>
+              <option value="T">T</option><option value="Y">Y</option><option value="U">U</option><option value="I">I</option>
+              <option value="O">O</option><option value="P">P</option><option value="A">A</option><option value="S">S</option>
+              <option value="D">D</option><option value="F">F</option><option value="G">G</option><option value="H">H</option>
+              <option value="J">J</option><option value="K">K</option><option value="L">L</option><option value="Z">Z</option>
+              <option value="X">X</option><option value="C">C</option><option value="V">V</option><option value="B">B</option>
+              <option value="N">N</option><option value="M">M</option>
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+              <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
+              <option value="9">9</option><option value="0">0</option>
+              <option value="F1">F1</option><option value="F2">F2</option><option value="F3">F3</option><option value="F4">F4</option>
+              <option value="F5">F5</option><option value="F6">F6</option><option value="F7">F7</option><option value="F8">F8</option>
+              <option value="F9">F9</option><option value="F10">F10</option><option value="F11">F11</option><option value="F12">F12</option>
+            </datalist>
+          </div>
+        </main>
+      </section>
+
+      <!-- ==================== TAB 5: TEST VIEW ==================== -->
+      <section id="view-test" class="tab-view">
+        <!-- Left Subpanel: Live Monitor & Stats -->
+        <aside class="subpanel-list">
+          <div class="subpanel-header-wrap">
+            <span class="subpanel-eyebrow">Real-Time Monitor</span>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">Live Keyboard & Feature Tester</div>
+          </div>
+
+          <div class="test-sidebar-content">
+            <div class="test-stat-block">
+              <span class="test-stat-label">Active Profile</span>
+              <span class="test-stat-value" id="test-mon-profile">Default</span>
+            </div>
+            <div class="test-stat-block">
+              <span class="test-stat-label">Engine State</span>
+              <span class="test-stat-value" id="test-mon-engine">Active</span>
+            </div>
+            <div class="test-stat-block">
+              <span class="test-stat-label">Physical Key</span>
+              <span class="test-stat-value" id="test-mon-phys">-</span>
+            </div>
+            <div class="test-stat-block">
+              <span class="test-stat-label">Engine Output</span>
+              <span class="test-stat-value" id="test-mon-out">-</span>
+            </div>
+            <div class="test-stat-block">
+              <span class="test-stat-label">Processing Latency</span>
+              <span class="test-stat-value" id="test-mon-latency">0 µs</span>
+            </div>
+            <div class="test-stat-block">
+              <span class="test-stat-label">Currently Held</span>
+              <span class="test-stat-value" id="test-mon-held">None</span>
+            </div>
+          </div>
+
+          <div class="subpanel-footer">
+            <button id="btn-clear-test-log" class="btn-subpanel-action" type="button">
+              <span>✕</span>
+              <span>Clear Event Log</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Right Canvas: Virtual Keyboard + Event Stream Table -->
+        <main class="canvas-main">
+          <!-- Visual Keyboard Chassis for Test -->
+          <div class="keyboard-viewport">
+            <div id="test-keyboard-frame" class="visual-keyboard-chassis">
+              <!-- Keyboard rows rendered dynamically by app.js -->
+            </div>
+          </div>
+
+          <!-- Bottom Console: Real-Time Event Stream Log -->
+          <div class="control-console-card">
+            <div class="console-card-header">
+              <div class="console-header-left">
+                <span class="console-title">Live Event Stream</span>
+                <span class="console-hint" id="test-stream-hint">Press keys on your physical keyboard to verify SOCD, remap rules, and macros</span>
+              </div>
+            </div>
+
+            <div class="test-event-stream-container">
+              <table class="test-stream-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Action</th>
+                    <th>Physical Key</th>
+                    <th>Engine Output</th>
+                    <th>Latency</th>
+                    <th>Status / Details</th>
+                  </tr>
+                </thead>
+                <tbody id="test-stream-tbody">
+                  <tr>
+                    <td colspan="6" class="test-stream-empty">No events captured yet. Press any key on your keyboard.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </main>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Driver Evaluation & EndCoder Modal -->
+  <div id="driver-modal" class="modal-overlay hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div class="modal-header-text">
+          <h2>EndCoder Architecture & Driver Engine</h2>
+          <p class="modal-subtitle">Select keyboard input interception EndCoder</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="driver-mode-selector">
+          <span class="form-label">Active EndCoder Mode:</span>
+          <div class="mode-radios">
+            <label class="mode-radio-card" id="mode-card-auto">
+              <input type="radio" name="backend_mode" value="Auto" checked />
+              <div class="radio-card-content">
+                <strong>Auto (Recommended)</strong>
+                <span>Use EndCoder B if installed, automatically fallback to EndCoder A if not found.</span>
+              </div>
+            </label>
+            <label class="mode-radio-card" id="mode-card-usermode">
+              <input type="radio" name="backend_mode" value="UserMode" />
+              <div class="radio-card-content">
+                <strong>EndCoder A (UserMode)</strong>
+                <span>Standard Windows Low-Level Hook. Safe, driverless, zero BSOD risk.</span>
+              </div>
+            </label>
+            <label class="mode-radio-card" id="mode-card-driver">
+              <input type="radio" name="backend_mode" value="DriverLevel" />
+              <div class="radio-card-content" style="width: 100%;">
+                <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                  <strong>EndCoder B (Driver)</strong>
+                  <button type="button" id="btn-endcoder-b-tutorial-pill" class="btn-tutorial-pill" title="View EndCoder B Tutorial">Tutorial</button>
+                </div>
+                <span>Kernel-level filter driver. Sub-0.2ms latency, pure per-device physical control.</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="driver-diag-box">
+          <div class="diag-item">
+            <span class="diag-label">Interception DLL</span>
+            <span id="diag-dll-badge" class="badge">Checking...</span>
+          </div>
+          <div class="diag-item">
+            <span class="diag-label">Kernel Filter Service</span>
+            <span id="diag-srv-badge" class="badge">Checking...</span>
+          </div>
+          <div class="diag-item">
+            <span class="diag-label">Active EndCoder Engine</span>
+            <span id="diag-active-badge" class="badge badge-accent">EndCoder A (UserMode)</span>
+          </div>
+        </div>
+
+        <div class="eval-table-container">
+          <div class="eval-table-title">Technical Trade-off Matrix</div>
+          <table class="eval-table">
+            <thead>
+              <tr>
+                <th>Factor</th>
+                <th>EndCoder A (UserMode Hook)</th>
+                <th>EndCoder B (Driver Kernel)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Processing Latency</strong></td>
+                <td>~0.5 - 1.5 ms</td>
+                <td>&lt; 0.2 ms</td>
+              </tr>
+              <tr>
+                <td><strong>Anti-Cheat Safety</strong></td>
+                <td><span class="text-safe">High</span> (Official Win32 API)</td>
+                <td><span class="text-risk">High Risk</span> (May flag Vanguard/EAC)</td>
+              </tr>
+              <tr>
+                <td><strong>Privilege Level</strong></td>
+                <td>Standard User (No Admin)</td>
+                <td>Administrator + Signed Driver</td>
+              </tr>
+              <tr>
+                <td><strong>Crash Impact</strong></td>
+                <td>Application closes safely</td>
+                <td>May trigger Blue Screen (BSOD)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-endcoder-b-tutorial" class="btn btn-secondary" style="margin-right: auto;" title="Open EndCoder B Setup Guide">EndCoder B Tutorial</button>
+        <button id="btn-close-driver" class="btn btn-secondary">Cancel</button>
+        <button id="btn-save-driver-mode" class="btn btn-primary">Apply Mode</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EndCoder B Tutorial Modal -->
+  <div id="endcoder-tutorial-modal" class="modal-overlay hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div class="modal-header-text">
+          <h2>EndCoder B (Driver) Setup Tutorial</h2>
+          <p class="modal-subtitle">Step-by-step installation and setup guide for the Interception kernel filter driver</p>
+        </div>
+      </div>
+      <div class="modal-body tutorial-modal-body">
+        
+        <div class="tutorial-card">
+          <div class="tutorial-step-header">
+            <span class="tutorial-step-num">Step 1</span>
+            <strong>Download Driver Package</strong>
+          </div>
+          <p class="tutorial-step-desc">
+            Download the official Interception driver package containing <code>install-interception.exe</code> and <code>interception.dll</code>.
+          </p>
+          <div class="tutorial-action-row">
+            <span class="tutorial-link-note">Official Repository: github.com/oblitum/Interception</span>
+          </div>
+        </div>
+
+        <div class="tutorial-card">
+          <div class="tutorial-step-header">
+            <span class="tutorial-step-num">Step 2</span>
+            <strong>Install Driver via Command Prompt (Administrator)</strong>
+          </div>
+          <p class="tutorial-step-desc">
+            Open Start Menu, search for <strong>cmd</strong>, right-click and choose <strong>"Run as Administrator"</strong>. Navigate to the extracted folder, then run:
+          </p>
+          <div class="tutorial-code-box">
+            <span class="code-label">Command Prompt (Admin)</span>
+            <div class="code-content-row">
+              <code>install-interception.exe /install</code>
+              <button type="button" class="btn-copy-code" data-copy="install-interception.exe /install" title="Copy command">Copy</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tutorial-card">
+          <div class="tutorial-step-header">
+            <span class="tutorial-step-num">Step 3</span>
+            <strong>Restart Windows</strong>
+          </div>
+          <p class="tutorial-step-desc">
+            Reboot your computer. Windows will initialize the kernel keyboard filter driver service on startup.
+          </p>
+        </div>
+
+        <div class="tutorial-card">
+          <div class="tutorial-step-header">
+            <span class="tutorial-step-num">Step 4</span>
+            <strong>Place interception.dll</strong>
+          </div>
+          <p class="tutorial-step-desc">
+            Place <code>interception.dll</code> (x64) into the Arvane directory or in <code>C:\Windows\System32\</code>.
+          </p>
+        </div>
+
+        <div class="tutorial-card">
+          <div class="tutorial-step-header">
+            <span class="tutorial-step-num">Step 5</span>
+            <strong>Activate in Arvane</strong>
+          </div>
+          <p class="tutorial-step-desc">
+            Open the EndCoder modal, select <strong>EndCoder B (Driver)</strong> or <strong>Auto</strong>, and click <strong>Apply Mode</strong>. The diagnostic badges will turn active.
+          </p>
+        </div>
+
+        <div class="tutorial-warning-card">
+          <div class="warning-title">Important Notice & Anti-Cheat Consideration</div>
+          <p class="warning-text">
+            EndCoder B operates via kernel-level device filtering offering sub-0.2ms latency. However, kernel drivers may flag aggressive anti-cheat systems (such as Vanguard or EAC). You can freely switch back to EndCoder A (UserMode) at any time with zero restart required.
+          </p>
+          <div class="tutorial-uninstall-row">
+            <span>To uninstall driver:</span>
+            <code>install-interception.exe /uninstall</code>
+            <button type="button" class="btn-copy-code" data-copy="install-interception.exe /uninstall" title="Copy command">Copy</button>
+          </div>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <button id="btn-close-endcoder-tutorial" class="btn btn-primary">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detect Keyboard Modal -->
+  <div id="detect-modal" class="modal-overlay hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div class="modal-header-text">
+          <h2>Detect Physical Keyboard</h2>
+          <p class="modal-subtitle">Press any key on target keyboard</p>
+        </div>
+      </div>
+      <div class="modal-body text-center">
+        <div class="detect-spinner">
+          <div class="spinner-ring"></div>
+        </div>
+        <p class="text-muted text-sm">Listening for hardware Raw Input events...</p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-detect" class="btn btn-secondary">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Profile Modal -->
+  <div id="add-profile-modal" class="modal-overlay hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div class="modal-header-text">
+          <h2>Add New Profile</h2>
+          <p class="modal-subtitle">Create a custom game or application configuration</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">Game / Application Profile Name:</label>
+        <input type="text" id="input-new-profile-name" class="exe-text-input" placeholder="e.g. Apex Legends, Valorant, Dota 2" />
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-add-profile" class="btn btn-secondary">Cancel</button>
+        <button id="btn-confirm-add-profile" class="btn btn-primary">Save Profile</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Macro Modal -->
+  <div id="add-macro-modal" class="modal-overlay hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div class="modal-header-text">
+          <h2>Add New Macro</h2>
+          <p class="modal-subtitle">Enter a name for the new macro</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">Macro Name:</label>
+        <input type="text" id="input-new-macro-name" class="exe-text-input" placeholder="e.g. Fast Reload, Jump Throw, Spam Q" />
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-add-macro" class="btn btn-secondary">Cancel</button>
+        <button id="btn-confirm-add-macro" class="btn btn-primary">Create Macro</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Remap Modal -->
+  <div id="add-remap-modal" class="modal-overlay hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div class="modal-header-text">
+          <h2>Add New Remap</h2>
+          <p class="modal-subtitle">Enter a name or label for the new remap</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">Remap Name / Label:</label>
+        <input type="text" id="input-new-remap-name" class="exe-text-input" placeholder="e.g. Caps to Esc, Mute Mic, Jump Key" />
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-add-remap" class="btn btn-secondary">Cancel</button>
+        <button id="btn-confirm-add-remap" class="btn btn-primary">Create Remap</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rename Modal -->
+  <div id="rename-modal" class="modal-overlay hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div class="modal-header-text">
+          <h2 id="rename-modal-title">Rename</h2>
+          <p id="rename-modal-subtitle" class="modal-subtitle">Enter a new name</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">New Name:</label>
+        <input type="text" id="input-rename-val" class="exe-text-input" placeholder="Type new name..." />
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-rename" class="btn btn-secondary">Cancel</button>
+        <button id="btn-confirm-rename" class="btn btn-primary">Save Name</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1004 @@
+export struct SocdPairData {
+    name: string,
+    key1: string,
+    key2: string,
+    mode: string,
+}
+
+export struct ProfileItem {
+    id: string,
+    name: string,
+    is_active: bool,
+    processes: string,
+}
+
+export struct RemapItem {
+    from_key: string,
+    to_key: string,
+}
+
+component NavTab inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> active: false;
+    callback clicked();
+
+    background: active ? #1f2937 : touch.has_hover ? #161f2e : transparent;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: active ? #38bdf8 : touch.has_hover ? #374151 : transparent;
+    height: 38px;
+    animate background { duration: 120ms; }
+    animate border-color { duration: 120ms; }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        alignment: center;
+
+        Text {
+            text: root.icon;
+            font-size: 14px;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: root.label;
+            color: root.active ? #ffffff : touch.has_hover ? #e2e8f0 : #94a3b8;
+            font-size: 13px;
+            font-weight: root.active ? 600 : 500;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+        mouse-cursor: pointer;
+    }
+}
+
+component ModePill inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    background: active ? #0284c7 : touch.has_hover ? #334155 : #1e293b;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: active ? #38bdf8 : #475569;
+    height: 28px;
+    animate background { duration: 100ms; }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        alignment: center;
+        Text {
+            text: root.label;
+            color: root.active ? #ffffff : #cbd5e1;
+            font-size: 11px;
+            font-weight: root.active ? 600 : 500;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+        mouse-cursor: pointer;
+    }
+}
+
+component KeyVisual inherits Rectangle {
+    in property <string> key_label;
+    in property <bool> pressed: false;
+    in property <color> active_color: #10b981;
+    in property <length> key_width: 52px;
+    in property <length> key_height: 52px;
+
+    width: key_width;
+    height: key_height;
+    background: pressed ? active_color : #1e293b;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: pressed ? #ffffff : #334155;
+    animate background { duration: 60ms; }
+
+    VerticalLayout {
+        alignment: center;
+        Text {
+            text: root.key_label;
+            color: root.pressed ? #ffffff : #94a3b8;
+            font-size: 14px;
+            font-weight: 700;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Arvane — Universal Keyboard Software Driver (Native Slint)";
+    min-width: 960px;
+    min-height: 680px;
+    background: #0b0f17;
+
+    // State properties
+    in-out property <bool> engine_enabled: true;
+    in-out property <string> latency_text: "0.14 ms (p99: 0.28 ms)";
+    in-out property <string> active_device_text: "All Keyboards (Global)";
+    in-out property <string> active_profile_name: "Default";
+    in-out property <string> driver_mode_text: "Backend A (UserMode Hook)";
+    in-out property <int> active_tab: 0; // 0: SOCD, 1: Remap, 2: Profiles, 3: Test, 4: Device
+    in-out property <bool> auto_profile_switch: false;
+    in-out property <string> detect_status_text: "Siap mendeteksi. Tekan tombol detect lalu pencet tombol di keyboard.";
+
+    // SOCD Pair modes
+    in-out property <string> ad_mode: "LastInputPriority";
+    in-out property <string> ws_mode: "LastInputPriority";
+    in-out property <string> arrow_lr_mode: "LastInputPriority";
+    in-out property <string> arrow_ud_mode: "LastInputPriority";
+
+    // Visual Key Realtime States
+    in-out property <bool> phys_a: false;
+    in-out property <bool> phys_d: false;
+    in-out property <bool> phys_w: false;
+    in-out property <bool> phys_s: false;
+    in-out property <bool> clean_a: false;
+    in-out property <bool> clean_d: false;
+    in-out property <bool> clean_w: false;
+    in-out property <bool> clean_s: false;
+
+    // Callbacks to Rust engine
+    callback toggle_engine();
+    callback switch_tab(int);
+    callback set_pair_mode(string, string);
+    callback switch_profile(string);
+    callback set_device_filter(string);
+    callback trigger_detect_device();
+    callback toggle_auto_profile(bool);
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 16px;
+
+        // TOP HEADER BAR
+        Rectangle {
+            background: #111827;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: #1f2937;
+            height: 64px;
+
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                alignment: space-between;
+
+                // Brand Title & Status Pill
+                HorizontalLayout {
+                    spacing: 14px;
+                    alignment: start;
+
+                    VerticalLayout {
+                        alignment: center;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "ARVANE";
+                                color: #ffffff;
+                                font-size: 18px;
+                                font-weight: 800;
+                                vertical-alignment: center;
+                            }
+                            Rectangle {
+                                background: #1e293b;
+                                border-radius: 4px;
+                                height: 18px;
+                                HorizontalLayout {
+                                    padding-left: 6px;
+                                    padding-right: 6px;
+                                    alignment: center;
+                                    Text {
+                                        text: "SLINT NATIVE";
+                                        color: #38bdf8;
+                                        font-size: 10px;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Latency Badge
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            background: #064e3b.with_alpha(0.4);
+                            border-width: 1px;
+                            border-color: #059669;
+                            border-radius: 6px;
+                            height: 26px;
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 6px;
+                                alignment: center;
+                                Rectangle {
+                                    width: 6px;
+                                    height: 6px;
+                                    border-radius: 3px;
+                                    background: #10b981;
+                                }
+                                Text {
+                                    text: root.latency_text;
+                                    color: #34d399;
+                                    font-size: 11px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Header Navigation Tabs
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: center;
+
+                    NavTab {
+                        label: "SOCD";
+                        icon: "⚡";
+                        active: root.active_tab == 0;
+                        clicked => { root.active_tab = 0; root.switch_tab(0); }
+                    }
+                    NavTab {
+                        label: "Profiles";
+                        icon: "📁";
+                        active: root.active_tab == 1;
+                        clicked => { root.active_tab = 1; root.switch_tab(1); }
+                    }
+                    NavTab {
+                        label: "Live Test";
+                        icon: "⌨️";
+                        active: root.active_tab == 2;
+                        clicked => { root.active_tab = 2; root.switch_tab(2); }
+                    }
+                    NavTab {
+                        label: "Device";
+                        icon: "🎮";
+                        active: root.active_tab == 3;
+                        clicked => { root.active_tab = 3; root.switch_tab(3); }
+                    }
+                }
+
+                // Master Engine Toggle Button
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        background: root.engine_enabled ? #059669 : #4b5563;
+                        border-radius: 20px;
+                        border-width: 1px;
+                        border-color: root.engine_enabled ? #10b981 : #6b7280;
+                        height: 36px;
+                        animate background { duration: 150ms; }
+
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            spacing: 8px;
+                            alignment: center;
+
+                            Rectangle {
+                                width: 8px;
+                                height: 8px;
+                                border-radius: 4px;
+                                background: root.engine_enabled ? #ffffff : #9ca3af;
+                            }
+
+                            Text {
+                                text: root.engine_enabled ? "SOCD ON" : "SOCD PAUSED";
+                                color: #ffffff;
+                                font-size: 12px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        TouchArea {
+                            clicked => { root.toggle_engine(); }
+                            mouse-cursor: pointer;
+                        }
+                    }
+                }
+            }
+        }
+
+        // MAIN CONTENT AREA BASED ON TAB
+        Rectangle {
+            background: #0f172a;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: #1e293b;
+
+            // TAB 0: SOCD CONFIGURATION
+            if root.active_tab == 0: VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "Simultaneous Opposing Cardinal Directions (SOCD / Snap Tap)";
+                        color: #f1f5f9;
+                        font-size: 16px;
+                        font-weight: 700;
+                    }
+                    Text {
+                        text: "Active Profile: " + root.active_profile_name;
+                        color: #38bdf8;
+                        font-size: 13px;
+                        font-weight: 600;
+                    }
+                }
+
+                Text {
+                    text: "Pilih perilaku ketika dua tombol arah berlawanan ditekan secara bersamaan.";
+                    color: #94a3b8;
+                    font-size: 12px;
+                }
+
+                // PAIR 1: A / D (Horizontal Strafe)
+                Rectangle {
+                    background: #1e293b;
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: #334155;
+                    height: 80px;
+
+                    HorizontalLayout {
+                        padding-left: 20px;
+                        padding-right: 20px;
+                        alignment: space-between;
+
+                        HorizontalLayout {
+                            spacing: 14px;
+                            alignment: start;
+
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    background: #0f172a;
+                                    border-radius: 6px;
+                                    border-width: 1px;
+                                    border-color: #38bdf8;
+                                    height: 36px;
+                                    HorizontalLayout {
+                                        padding-left: 12px;
+                                        padding-right: 12px;
+                                        alignment: center;
+                                        Text {
+                                            text: "A  ↔  D";
+                                            color: #ffffff;
+                                            font-size: 13px;
+                                            font-weight: 700;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                Text {
+                                    text: "Horizontal Strafe (A & D)";
+                                    color: #f8fafc;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                }
+                                Text {
+                                    text: "Primary counter-strafing pair for FPS games";
+                                    color: #94a3b8;
+                                    font-size: 11px;
+                                }
+                            }
+                        }
+
+                        // Mode Buttons for A/D
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: center;
+
+                            ModePill {
+                                label: "Snap Tap (Last Win)";
+                                active: root.ad_mode == "LastInputPriority";
+                                clicked => { root.ad_mode = "LastInputPriority"; root.set_pair_mode("A / D", "LastInputPriority"); }
+                            }
+                            ModePill {
+                                label: "Neutral (0 Input)";
+                                active: root.ad_mode == "Neutral";
+                                clicked => { root.ad_mode = "Neutral"; root.set_pair_mode("A / D", "Neutral"); }
+                            }
+                            ModePill {
+                                label: "First Input";
+                                active: root.ad_mode == "FirstInputPriority";
+                                clicked => { root.ad_mode = "FirstInputPriority"; root.set_pair_mode("A / D", "FirstInputPriority"); }
+                            }
+                            ModePill {
+                                label: "Absolute";
+                                active: root.ad_mode == "AbsolutePriority";
+                                clicked => { root.ad_mode = "AbsolutePriority"; root.set_pair_mode("A / D", "AbsolutePriority"); }
+                            }
+                        }
+                    }
+                }
+
+                // PAIR 2: W / S (Vertical Movement)
+                Rectangle {
+                    background: #1e293b;
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: #334155;
+                    height: 80px;
+
+                    HorizontalLayout {
+                        padding-left: 20px;
+                        padding-right: 20px;
+                        alignment: space-between;
+
+                        HorizontalLayout {
+                            spacing: 14px;
+                            alignment: start;
+
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    background: #0f172a;
+                                    border-radius: 6px;
+                                    border-width: 1px;
+                                    border-color: #38bdf8;
+                                    height: 36px;
+                                    HorizontalLayout {
+                                        padding-left: 12px;
+                                        padding-right: 12px;
+                                        alignment: center;
+                                        Text {
+                                            text: "W  ↔  S";
+                                            color: #ffffff;
+                                            font-size: 13px;
+                                            font-weight: 700;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                Text {
+                                    text: "Vertical Movement (W & S)";
+                                    color: #f8fafc;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                }
+                                Text {
+                                    text: "Forward / Backward direction cancellation";
+                                    color: #94a3b8;
+                                    font-size: 11px;
+                                }
+                            }
+                        }
+
+                        // Mode Buttons for W/S
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: center;
+
+                            ModePill {
+                                label: "Snap Tap (Last Win)";
+                                active: root.ws_mode == "LastInputPriority";
+                                clicked => { root.ws_mode = "LastInputPriority"; root.set_pair_mode("W / S", "LastInputPriority"); }
+                            }
+                            ModePill {
+                                label: "Neutral (0 Input)";
+                                active: root.ws_mode == "Neutral";
+                                clicked => { root.ws_mode = "Neutral"; root.set_pair_mode("W / S", "Neutral"); }
+                            }
+                            ModePill {
+                                label: "First Input";
+                                active: root.ws_mode == "FirstInputPriority";
+                                clicked => { root.ws_mode = "FirstInputPriority"; root.set_pair_mode("W / S", "FirstInputPriority"); }
+                            }
+                            ModePill {
+                                label: "Absolute";
+                                active: root.ws_mode == "AbsolutePriority";
+                                clicked => { root.ws_mode = "AbsolutePriority"; root.set_pair_mode("W / S", "AbsolutePriority"); }
+                            }
+                        }
+                    }
+                }
+
+                // PAIR 3: Arrow Keys (Left / Right)
+                Rectangle {
+                    background: #1e293b;
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: #334155;
+                    height: 80px;
+
+                    HorizontalLayout {
+                        padding-left: 20px;
+                        padding-right: 20px;
+                        alignment: space-between;
+
+                        HorizontalLayout {
+                            spacing: 14px;
+                            alignment: start;
+
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    background: #0f172a;
+                                    border-radius: 6px;
+                                    border-width: 1px;
+                                    border-color: #38bdf8;
+                                    height: 36px;
+                                    HorizontalLayout {
+                                        padding-left: 12px;
+                                        padding-right: 12px;
+                                        alignment: center;
+                                        Text {
+                                            text: "←  ↔  →";
+                                            color: #ffffff;
+                                            font-size: 13px;
+                                            font-weight: 700;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                Text {
+                                    text: "Arrow Left & Right";
+                                    color: #f8fafc;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                }
+                                Text {
+                                    text: "Secondary arrow navigation pair";
+                                    color: #94a3b8;
+                                    font-size: 11px;
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: center;
+
+                            ModePill {
+                                label: "Snap Tap (Last Win)";
+                                active: root.arrow_lr_mode == "LastInputPriority";
+                                clicked => { root.arrow_lr_mode = "LastInputPriority"; root.set_pair_mode("Left / Right", "LastInputPriority"); }
+                            }
+                            ModePill {
+                                label: "Neutral (0 Input)";
+                                active: root.arrow_lr_mode == "Neutral";
+                                clicked => { root.arrow_lr_mode = "Neutral"; root.set_pair_mode("Left / Right", "Neutral"); }
+                            }
+                            ModePill {
+                                label: "First Input";
+                                active: root.arrow_lr_mode == "FirstInputPriority";
+                                clicked => { root.arrow_lr_mode = "FirstInputPriority"; root.set_pair_mode("Left / Right", "FirstInputPriority"); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // TAB 1: PROFILES
+            if root.active_tab == 1: VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "Game & App Profiles";
+                        color: #f1f5f9;
+                        font-size: 16px;
+                        font-weight: 700;
+                    }
+
+                    // Auto switch toggle
+                    Rectangle {
+                        background: root.auto_profile_switch ? #0284c7 : #334155;
+                        border-radius: 6px;
+                        height: 32px;
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            alignment: center;
+                            Text {
+                                text: root.auto_profile_switch ? "✓ Auto-Switch Aktif" : "Auto-Switch Nonaktif";
+                                color: #ffffff;
+                                font-size: 12px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+                        TouchArea {
+                            clicked => {
+                                root.auto_profile_switch = !root.auto_profile_switch;
+                                root.toggle_auto_profile(root.auto_profile_switch);
+                            }
+                            mouse-cursor: pointer;
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Klik profile untuk mengaktifkan pengaturan spesifik game secara instan.";
+                    color: #94a3b8;
+                    font-size: 12px;
+                }
+
+                // Profile Buttons
+                HorizontalLayout {
+                    spacing: 12px;
+
+                    Rectangle {
+                        background: root.active_profile_name == "Default" ? #0284c7 : #1e293b;
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: root.active_profile_name == "Default" ? #38bdf8 : #334155;
+                        height: 70px;
+                        width: 180px;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                text: "Default Profile";
+                                color: #ffffff;
+                                font-size: 14px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: "Global Desktop";
+                                color: #94a3b8;
+                                font-size: 11px;
+                                horizontal-alignment: center;
+                            }
+                        }
+                        TouchArea {
+                            clicked => { root.switch_profile("default"); }
+                            mouse-cursor: pointer;
+                        }
+                    }
+
+                    Rectangle {
+                        background: root.active_profile_name == "Valorant" ? #0284c7 : #1e293b;
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: root.active_profile_name == "Valorant" ? #38bdf8 : #334155;
+                        height: 70px;
+                        width: 180px;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                text: "Valorant";
+                                color: #ffffff;
+                                font-size: 14px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: "VALORANT-Win64-Shipping.exe";
+                                color: #94a3b8;
+                                font-size: 10px;
+                                horizontal-alignment: center;
+                            }
+                        }
+                        TouchArea {
+                            clicked => { root.switch_profile("valorant"); }
+                            mouse-cursor: pointer;
+                        }
+                    }
+
+                    Rectangle {
+                        background: root.active_profile_name == "Counter-Strike 2" ? #0284c7 : #1e293b;
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: root.active_profile_name == "Counter-Strike 2" ? #38bdf8 : #334155;
+                        height: 70px;
+                        width: 180px;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                text: "CS2";
+                                color: #ffffff;
+                                font-size: 14px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: "cs2.exe";
+                                color: #94a3b8;
+                                font-size: 10px;
+                                horizontal-alignment: center;
+                            }
+                        }
+                        TouchArea {
+                            clicked => { root.switch_profile("cs2"); }
+                            mouse-cursor: pointer;
+                        }
+                    }
+
+                    Rectangle {
+                        background: root.active_profile_name == "Apex Legends" ? #0284c7 : #1e293b;
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: root.active_profile_name == "Apex Legends" ? #38bdf8 : #334155;
+                        height: 70px;
+                        width: 180px;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                text: "Apex Legends";
+                                color: #ffffff;
+                                font-size: 14px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: "r5apex.exe";
+                                color: #94a3b8;
+                                font-size: 10px;
+                                horizontal-alignment: center;
+                            }
+                        }
+                        TouchArea {
+                            clicked => { root.switch_profile("apex"); }
+                            mouse-cursor: pointer;
+                        }
+                    }
+                }
+            }
+
+            // TAB 2: LIVE TEST / VISUAL KEYBOARD
+            if root.active_tab == 2: VerticalLayout {
+                padding: 24px;
+                spacing: 20px;
+
+                Text {
+                    text: "Interactive Real-Time Input vs SOCD Cleaned Output";
+                    color: #f1f5f9;
+                    font-size: 16px;
+                    font-weight: 700;
+                }
+                Text {
+                    text: "Tekan tombol A dan D bersamaan untuk melihat Snap Tap bekerja langsung!";
+                    color: #94a3b8;
+                    font-size: 12px;
+                }
+
+                HorizontalLayout {
+                    spacing: 32px;
+                    alignment: center;
+
+                    // Physical Input Box
+                    Rectangle {
+                        background: #1e293b;
+                        border-radius: 12px;
+                        border-width: 1px;
+                        border-color: #334155;
+                        width: 380px;
+                        height: 240px;
+
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 16px;
+                            alignment: center;
+
+                            Text {
+                                text: "Physical Raw Input (Hardware)";
+                                color: #38bdf8;
+                                font-size: 13px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                            }
+
+                            HorizontalLayout {
+                                spacing: 12px;
+                                alignment: center;
+                                KeyVisual { key_label: "W"; pressed: root.phys_w; active_color: #0284c7; }
+                            }
+                            HorizontalLayout {
+                                spacing: 12px;
+                                alignment: center;
+                                KeyVisual { key_label: "A"; pressed: root.phys_a; active_color: #0284c7; }
+                                KeyVisual { key_label: "S"; pressed: root.phys_s; active_color: #0284c7; }
+                                KeyVisual { key_label: "D"; pressed: root.phys_d; active_color: #0284c7; }
+                            }
+                        }
+                    }
+
+                    // Cleaned Output Box
+                    Rectangle {
+                        background: #1e293b;
+                        border-radius: 12px;
+                        border-width: 1px;
+                        border-color: #059669;
+                        width: 380px;
+                        height: 240px;
+
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 16px;
+                            alignment: center;
+
+                            Text {
+                                text: "Cleaned SOCD Output (To Game)";
+                                color: #10b981;
+                                font-size: 13px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                            }
+
+                            HorizontalLayout {
+                                spacing: 12px;
+                                alignment: center;
+                                KeyVisual { key_label: "W"; pressed: root.clean_w; active_color: #10b981; }
+                            }
+                            HorizontalLayout {
+                                spacing: 12px;
+                                alignment: center;
+                                KeyVisual { key_label: "A"; pressed: root.clean_a; active_color: #10b981; }
+                                KeyVisual { key_label: "S"; pressed: root.clean_s; active_color: #10b981; }
+                                KeyVisual { key_label: "D"; pressed: root.clean_d; active_color: #10b981; }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // TAB 3: DEVICE SETTINGS
+            if root.active_tab == 3: VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+
+                Text {
+                    text: "Target Keyboard & Hardware Filter";
+                    color: #f1f5f9;
+                    font-size: 16px;
+                    font-weight: 700;
+                }
+
+                Text {
+                    text: "Current Target: " + root.active_device_text;
+                    color: #38bdf8;
+                    font-size: 13px;
+                    font-weight: 600;
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+
+                    ModePill {
+                        label: "All Keyboards (Global)";
+                        active: root.active_device_text == "All Keyboards (Global)";
+                        clicked => { root.set_device_filter("all"); }
+                    }
+                    ModePill {
+                        label: "Built-in Laptop Keyboard Only";
+                        active: root.active_device_text == "Built-in Laptop Only";
+                        clicked => { root.set_device_filter("builtin"); }
+                    }
+                    ModePill {
+                        label: "External Keyboards Only";
+                        active: root.active_device_text == "External Keyboards Only";
+                        clicked => { root.set_device_filter("external"); }
+                    }
+                }
+
+                Rectangle {
+                    background: #1e293b;
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: #334155;
+                    height: 100px;
+
+                    HorizontalLayout {
+                        padding: 20px;
+                        alignment: space-between;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                text: "Auto-Detect Device";
+                                color: #f8fafc;
+                                font-size: 14px;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: root.detect_status_text;
+                                color: #94a3b8;
+                                font-size: 11px;
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                background: #0284c7;
+                                border-radius: 6px;
+                                height: 36px;
+                                HorizontalLayout {
+                                    padding-left: 16px;
+                                    padding-right: 16px;
+                                    alignment: center;
+                                    Text {
+                                        text: "🔍 Detect Keyboard";
+                                        color: #ffffff;
+                                        font-size: 12px;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                TouchArea {
+                                    clicked => { root.trigger_detect_device(); }
+                                    mouse-cursor: pointer;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // FOOTER STATUS BAR
+        Rectangle {
+            background: #111827;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: #1f2937;
+            height: 36px;
+
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Text {
+                        text: "Hotkeys:  Ctrl + Shift + F11 (Toggle)  |  Ctrl + Shift + F12 (Emergency Kill)";
+                        color: #64748b;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    Text {
+                        text: root.driver_mode_text + "  •  100% Offline  •  0% CPU Idle";
+                        color: #10b981;
+                        font-size: 11px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/feath41/Arvane---Universal-Keyboard-Driver/main/assets/banner.png" alt="Arvane Banner" width="100%" />
+  <img src="https://raw.githubusercontent.com/dipoalfatiharyawibowo-sys/Arvane---Universal-Keyboard-Driver/main/assets/banner.png" alt="Arvane Banner" width="100%" />
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/feath41/Arvane---Universal-Keyboard-Driver/main/assets/logo.png" alt="Arvane Logo" width="128" height="128" />
+  <img src="https://raw.githubusercontent.com/dipoalfatiharyawibowo-sys/Arvane---Universal-Keyboard-Driver/main/assets/logo.png" alt="Arvane Logo" width="128" height="128" />
 </p>
 
 <h1 align="center">Arvane — Universal Keyboard Driver</h1>
@@ -13,11 +13,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/feath41/Arvane---Universal-Keyboard-Driver/releases/latest/download/arvane.exe">
+  <a href="https://github.com/dipoalfatiharyawibowo-sys/Arvane---Universal-Keyboard-Driver/releases/latest/download/arvane.exe">
     <img src="https://img.shields.io/badge/⚡_Download_Latest-arvane.exe_(Windows_x64)-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Download arvane.exe" />
   </a>
   &nbsp;
-  <a href="https://github.com/feath41/Arvane---Universal-Keyboard-Driver/releases">
+  <a href="https://github.com/dipoalfatiharyawibowo-sys/Arvane---Universal-Keyboard-Driver/releases">
     <img src="https://img.shields.io/badge/📦_All_Releases-GitHub-24292e?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" />
   </a>
 </p>
@@ -102,12 +102,12 @@ Switch seamlessly between two interception backends depending on your system and
 ### 📥 Download & Running Pre-Built Binary
 
 <p align="left">
-  <a href="https://github.com/feath41/Arvane---Universal-Keyboard-Driver/releases/latest/download/arvane.exe">
+  <a href="https://github.com/dipoalfatiharyawibowo-sys/Arvane---Universal-Keyboard-Driver/releases/latest/download/arvane.exe">
     <img src="https://img.shields.io/badge/Download-arvane.exe%20(v1.0.0)-238636?style=for-the-badge&logo=windows&logoColor=white" alt="Download arvane.exe" />
   </a>
 </p>
 
-1. Download **`arvane.exe`** menggunakan tombol unduh di atas atau melalui bagian [Releases](https://github.com/feath41/Arvane---Universal-Keyboard-Driver/releases).
+1. Download **`arvane.exe`** menggunakan tombol unduh di atas atau melalui bagian [Releases](https://github.com/dipoalfatiharyawibowo-sys/Arvane---Universal-Keyboard-Driver/releases).
 2. Jalankan `arvane.exe` (langsung jalan tanpa instalasi driver untuk Backend A).
 3. Pilih perangkat keyboard Anda, konfigurasi mode SOCD yang diinginkan, dan langsung pakai!
 
@@ -130,7 +130,7 @@ If you wish to use the kernel-level Interception Driver:
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/feath41/Arvane---Universal-Keyboard-Driver.git
+   git clone https://github.com/dipoalfatiharyawibowo-sys/Arvane---Universal-Keyboard-Driver.git
    cd Arvane---Universal-Keyboard-Driver
    ```
 
